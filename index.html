@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sistem Memo Digital SKTTJ v3.5</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Library PDF Paling Stabil -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        body { font-family: 'Poppins', sans-serif; background-color: #f1f5f9; padding: 10px; -webkit-font-smoothing: antialiased; }
+        .royal-header { background: linear-gradient(135deg, #004d40 0%, #00251a 100%); }
+        .input-box { width: 100%; padding: 10px; border: 2px solid #e2e8f0; border-radius: 12px; outline: none; transition: 0.3s; font-size: 14px; }
+        .input-box:focus { border-color: #004d40; background-color: #f0fdf4; }
+
+        /* AREA RENDERING PDF - UNTUK PAPARAN WEB */
+        #preview-scroll-area {
+            background: #444; 
+            padding: 30px 0;
+            display: flex;
+            justify-content: center;
+            overflow-x: auto;
+        }
+
+        /* --- KOTAK A4 SEBENAR (UNTUK JANAAN) --- */
+        #pdf-target {
+            width: 210mm;
+            height: 297mm;
+            background: white;
+            font-family: "Times New Roman", Times, serif;
+            font-size: 12pt;
+            color: black;
+            line-height: 1.5;
+            
+            /* MARGIN TEPAT: Atas/Bawah 1.5cm, Kiri/Kanan 2.5cm */
+            padding: 1.5cm 2.5cm 1.5cm 2.5cm;
+            
+            box-sizing: border-box;
+            position: relative;
+            margin: 0; /* Library akan capture tepat mengikut saiz ini */
+        }
+
+        .memo-title-box {
+            border: 2px solid black;
+            display: inline-block;
+            padding: 2px 40px;
+            font-weight: bold;
+            font-size: 14pt;
+            margin-top: 5px;
+            text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Web Form Interface -->
+    <div class="max-w-4xl mx-auto bg-white rounded-3xl shadow-2xl overflow-hidden mb-10 border border-gray-200">
+        <header class="royal-header text-white p-6 text-center border-b-8 border-yellow-500">
+            <img src="https://i.postimg.cc/GtGz98Ds/logo-sekolah.jpg" crossorigin="anonymous" alt="Logo" class="w-16 mx-auto mb-3 drop-shadow-lg">
+            <h1 class="text-xl md:text-2xl font-bold uppercase tracking-tight">Sistem Memo Digital SKTTJ</h1>
+            <p class="text-yellow-400 text-[10px] font-bold uppercase tracking-widest italic">Versi 3.5 - iPad & Center Optimized</p>
+        </header>
+
+        <div class="p-6 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Daripada:</label>
+                    <input type="text" id="web-dari" placeholder="Nama / Unit" class="input-box" oninput="updatePDF()">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Kepada:</label>
+                    <div class="p-3 border-2 rounded-xl bg-gray-50 space-y-1 text-xs">
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="penerima" value="SEMUA GURU PPKI" onchange="updatePDF()"> SEMUA GURU PPKI</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="penerima" value="SEMUA PPM PPKI" onchange="updatePDF()"> SEMUA PPM PPKI</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" name="penerima" value="SEMUA SETIAUSAHA UNIT PPKI" onchange="updatePDF()"> SEMUA SETIAUSAHA UNIT PPKI</label>
+                        <input type="text" id="web-kepada-lain" placeholder="Lain-lain" class="w-full mt-1 p-2 border rounded text-[10px] outline-none" oninput="updatePDF()">
+                    </div>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Perkara:</label>
+                    <input type="text" id="web-perkara" class="input-box font-bold uppercase" oninput="updatePDF()">
+                </div>
+                <div class="md:col-span-2 grid grid-cols-3 gap-3 bg-green-50 p-4 rounded-xl border border-green-100">
+                    <input type="date" id="web-tarikh" class="p-2 border rounded-lg text-sm" onchange="updatePDF()">
+                    <input type="text" id="web-masa" placeholder="Masa" class="p-2 border rounded-lg text-sm" oninput="updatePDF()">
+                    <input type="text" id="web-tempat" placeholder="Tempat" class="p-2 border rounded-lg text-sm" oninput="updatePDF()">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Agenda:</label>
+                    <textarea id="web-agenda" rows="3" class="input-box resize-none text-sm" placeholder="Tulis satu agenda sebaris" oninput="updatePDF()"></textarea>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Penyelaras:</label>
+                    <select id="web-penyelaras" class="input-box bg-white" onchange="updatePDF()">
+                        <option value="PKPK">PKPK</option>
+                        <option value="NOOR AZIAWATI BINTI CHE ALI">NOOR AZIAWATI BINTI CHE ALI</option>
+                        <option value="ERMA MARZUANA BINTI JAMALI">ERMA MARZUANA BINTI JAMALI</option>
+                        <option value="SUHANA BINTI SHARIFF FUDIN">SUHANA BINTI SHARIFF FUDIN</option>
+                        <option value="HAMLINA BINTI HARUN">HAMLINA BINTI HARUN</option>
+                        <option value="NOOR AZILLAH BINTI ABDULLAH SUHAIMI">NOOR AZILLAH BINTI ABDULLAH SUHAIMI</option>
+                        <option value="SURYATY BINTI SULAIMAN">SURYATY BINTI SULAIMAN</option>
+                        <option value="MASIRAH BINTI MUKHTAR">MASIRAH BINTI MUKHTAR</option>
+                        <option value="NOR ERMA HUSNA BINTI ABDULLAH">NOR ERMA HUSNA BINTI ABDULLAH</option>
+                        <option value="ZATIL RUFAIDAH BINTI ABU BAKAR">ZATIL RUFAIDAH BINTI ABU BAKAR</option>
+                        <option value="IRWAN MUHAMMAD SHAH BIN MOHAMAD">IRWAN MUHAMMAD SHAH BIN MOHAMAD</option>
+                        <option value="NURUL UMMI BINTI ROSLAN">NURUL UMMI BINTI ROSLAN</option>
+                        <option value="KATIJAH BIN ABU SAMAH">KATIJAH BIN ABU SAMAH</option>
+                        <option value="KHODIJAH BINTI MOHAMAD">KHODIJAH BINTI MOHAMAD</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Jawatan:</label>
+                    <input type="text" id="web-jawatan" placeholder="Jawatan Guru" class="input-box" oninput="updatePDF()">
+                </div>
+            </div>
+
+            <button onclick="generatePDF()" id="btn-jana" class="w-full royal-header text-white font-bold py-5 rounded-2xl shadow-xl hover:brightness-110 active:scale-95 transition-all text-lg">
+                MUAT TURUN PDF (A4 FULL PAGE)
+            </button>
+        </div>
+
+        <p class="text-center text-gray-400 text-[10px] mb-4 uppercase tracking-widest">Sila semak kandungan PDF di bawah sebelum muat turun</p>
+
+        <!-- Area Pratonton -->
+        <div id="preview-scroll-area">
+            <div id="pdf-target">
+                <!-- Header Center -->
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <img src="https://i.postimg.cc/GtGz98Ds/logo-sekolah.jpg" crossorigin="anonymous" width="75" style="display: block; margin: 0 auto 5px;">
+                    <div style="font-weight: bold; font-size: 14pt; line-height: 1.1;">SK TAMAN TUANKU JAAFAR</div>
+                    <div style="font-size: 11pt;">71450 SEREMBAN, NEGERI SEMBILAN</div>
+                    <hr style="border: 0; border-top: 2.5px solid black; margin: 8px 0;">
+                    <div class="memo-title-box">MEMO</div>
+                </div>
+
+                <!-- Fields -->
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                    <tr><td style="width: 100px; font-weight: bold; vertical-align: top;">Kepada</td><td style="width: 25px; text-align: center; vertical-align: top;">:</td><td id="pdf-kepada" style="font-weight: bold;"></td></tr>
+                    <tr><td style="font-weight: bold; vertical-align: top;">Daripada</td><td style="width: 25px; text-align: center; vertical-align: top;">:</td><td id="pdf-dari"></td></tr>
+                    <tr><td style="font-weight: bold; vertical-align: top;">Perkara</td><td style="width: 25px; text-align: center; vertical-align: top;">:</td><td id="pdf-perkara" style="font-weight: bold;"></td></tr>
+                </table>
+
+                <p style="margin-bottom: 5px;">Tuan/Puan,</p>
+                <p style="margin-bottom: 15px;">Dengan segala hormatnya perkara di atas di rujuk.</p>
+                
+                <p>2. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Sukacita di maklumkan satu taklimat akan diadakan pada ketetapan berikut :</p>
+                
+                <table style="margin-left: 50px; margin-top: 5px; margin-bottom: 15px; width: 85%;">
+                    <tr><td style="width: 110px;">Tarikh</td><td style="width: 25px; text-align: center;">:</td><td id="pdf-tarikh"></td></tr>
+                    <tr><td>Hari</td><td style="text-align: center;">:</td><td id="pdf-hari"></td></tr>
+                    <tr><td>Masa</td><td style="text-align: center;">:</td><td id="pdf-masa"></td></tr>
+                    <tr><td>Tempat</td><td style="text-align: center;">:</td><td id="pdf-tempat"></td></tr>
+                </table>
+
+                <p>3. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Agenda mesyuarat adalah seperti berikut :</p>
+                <div id="pdf-agenda-list" style="margin-left: 75px; margin-bottom: 15px;"></div>
+
+                <p>4. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Sehubungan dengan itu, semua dijemput hadir pada tarikh dan masa yang telah ditetapkan.</p>
+                
+                <p style="margin-top: 10px; margin-bottom: 15px;">5. &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Penyertaan tuan/puan dalam taklimat ini amatlah dihargai.</p>
+                
+                <p>Sekian, terima kasih.</p>
+
+                <div style="margin-top: 20px;">
+                    <p style="font-weight: bold; margin: 0;">"MALAYSIA MADANI"</p>
+                    <p style="font-weight: bold; margin: 0;">"BERKHIDMAT UNTUK NEGARA"</p>
+                </div>
+
+                <div style="margin-top: 40px;">
+                    <p>Saya yang menjalankan amanah,</p>
+                    <br><br>
+                    <p style="margin-bottom: 0;">..................................................</p>
+                    <p style="font-weight: bold; margin: 0;">(<span id="pdf-nama-peny"></span>)</p>
+                    <div id="pdf-jaw-peny" style="margin: 0; font-size: 11pt;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toRoman(num) {
+            const roman = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"];
+            return roman[num - 1] || num;
+        }
+
+        function updatePDF() {
+            // Update Kepada (Multi-checkbox)
+            const cbs = document.querySelectorAll('input[name="penerima"]:checked');
+            let list = Array.from(cbs).map(c => c.value);
+            const lain = document.getElementById('web-kepada-lain').value.trim();
+            if(lain) list.push(lain);
+            document.getElementById('pdf-kepada').innerText = list.join(" / ").toUpperCase();
+
+            // Update Text Fields
+            document.getElementById('pdf-dari').innerText = document.getElementById('web-dari').value.toUpperCase();
+            document.getElementById('pdf-perkara').innerText = document.getElementById('web-perkara').value.toUpperCase();
+            document.getElementById('pdf-masa').innerText = document.getElementById('web-masa').value;
+            document.getElementById('pdf-tempat').innerText = document.getElementById('web-tempat').value;
+            document.getElementById('pdf-nama-peny').innerText = document.getElementById('web-penyelaras').value.toUpperCase();
+            document.getElementById('pdf-jaw-peny').innerText = document.getElementById('web-jawatan').value.toUpperCase();
+
+            // Format Tarikh
+            const tarikhRaw = document.getElementById('web-tarikh').value;
+            if(tarikhRaw) {
+                const d = new Date(tarikhRaw);
+                const days = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+                const months = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+                document.getElementById('pdf-hari').innerText = days[d.getDay()];
+                document.getElementById('pdf-tarikh').innerText = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+            }
+
+            // Update Agenda
+            const agendaRaw = document.getElementById('web-agenda').value;
+            const agendaDiv = document.getElementById('pdf-agenda-list');
+            agendaDiv.innerHTML = "";
+            agendaRaw.split('\n').filter(l => l.trim()).forEach((text, i) => {
+                const clean = text.replace(/^\d+[\.\)]\s*/, ''); 
+                agendaDiv.innerHTML += `<div>${toRoman(i+1)}. ${clean}</div>`;
+            });
+        }
+
+        async function generatePDF() {
+            const btn = document.getElementById('btn-jana');
+            btn.innerText = "MENJANA... JANGAN SKROL";
+            btn.disabled = true;
+
+            // Reset scroll ke atas supaya iPad tidak capture separuh jalan
+            window.scrollTo(0,0);
+
+            const element = document.getElementById('pdf-target');
+            
+            const opt = {
+                margin: 0,
+                filename: 'MEMO_SKTTJ_FIXED.pdf',
+                image: { type: 'jpeg', quality: 1 },
+                html2canvas: { 
+                    scale: 2, 
+                    useCORS: true, 
+                    scrollY: 0, 
+                    windowWidth: 1024, // PAKSA view desktop supaya iPad tidak potong margin kiri
+                    x: 0,
+                    y: 0
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // Capture tepat pada elemen target sahaja
+            await html2pdf().set(opt).from(element).save();
+            
+            btn.innerText = "MUAT TURUN PDF (A4 FULL PAGE)";
+            btn.disabled = false;
+        }
+
+        updatePDF(); 
+    </script>
+</body>
+</html>
